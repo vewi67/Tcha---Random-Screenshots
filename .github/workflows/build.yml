@@ -1,0 +1,36 @@
+name: Build Tcha
+on:
+  push:
+    branches: [main]
+    paths: ['Tcha.ps1', '.github/workflows/build.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile executable
+        shell: powershell
+        run: |
+          Install-Module ps2exe -RequiredVersion 1.0.17 -Scope CurrentUser -Force -AllowClobber
+          Import-Module ps2exe
+          Invoke-ps2exe -inputFile Tcha.ps1 -outputFile Tcha.exe -x64 -title Tcha -description "Random Screenshot Test"
+          if (!(Test-Path Tcha.exe)) { throw "Compilation failed" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Tcha-Windows
+          path: Tcha.exe
+      - name: Publish release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view v0.1.0
+          if ($LASTEXITCODE -ne 0) {
+            gh release create v0.1.0 Tcha.exe --title "Tcha v0.1.0" --notes "Windows x64 executable. Run with -WindowTitle Hydnum if needed."
+          } else {
+            gh release upload v0.1.0 Tcha.exe --clobber
+          }
+          if ($LASTEXITCODE -ne 0) { throw "Release failed" }
